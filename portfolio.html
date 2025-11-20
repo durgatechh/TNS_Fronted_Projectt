@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Portfolio Maker</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#0f172a;color:white;display:flex;height:100vh;overflow:hidden}
+  #sidebar{width:320px;background:#111827;padding:20px;overflow-y:auto}
+  #preview{flex:1;background:#f3f4f6;color:black;padding:20px;overflow:auto}
+  h2{margin:0 0 10px}
+  input,textarea,select{width:100%;padding:8px;border-radius:6px;border:none;margin:6px 0 14px}
+  button{padding:10px 16px;border:none;border-radius:6px;background:#4f46e5;color:white;cursor:pointer;margin-top:6px}
+  .section-title{font-weight:700;margin-top:18px}
+  .template-card{padding:10px;border:1px solid #374151;border-radius:6px;margin:6px 0;cursor:pointer}
+  .selected{border-color:#7c3aed;background:#1f2937}
+  #preview-area{background:white;color:black;padding:20px;border-radius:8px;max-width:900px;margin:auto}
+  .drag{cursor:move;background:#e5e7eb;padding:6px;border-radius:6px;margin:4px 0}
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h2>Portfolio Maker</h2>
+
+  <div class="section-title">Select Template</div>
+  <div id="templates">
+    <div class="template-card selected" data-t="modern">Modern</div>
+    <div class="template-card" data-t="minimal">Minimal</div>
+    <div class="template-card" data-t="glass">Glass</div>
+  </div>
+
+  <div class="section-title">Your Details</div>
+  <input id="name" placeholder="Your Name" />
+  <input id="title" placeholder="Your Title" />
+  <textarea id="about" placeholder="About you" rows="4"></textarea>
+
+  <div class="section-title">Skills (comma separated)</div>
+  <input id="skills" placeholder="HTML, CSS, JS" />
+
+  <div class="section-title">Projects (title - description)</div>
+  <textarea id="projects" rows="4" placeholder="Project A - Description
+Project B - Description"></textarea>
+
+  <div class="section-title">Colors</div>
+  <input type="color" id="color" />
+  <button id="auto-color">Generate Auto Theme</button>
+
+  <div class="section-title">Layout Editor</div>
+  <div id="layout">
+    <div class="drag" draggable="true">Hero</div>
+    <div class="drag" draggable="true">Skills</div>
+    <div class="drag" draggable="true">Projects</div>
+    <div class="drag" draggable="true">Contact</div>
+  </div>
+
+  <button id="download">Download HTML</button>
+  <button id="share">Generate Share Link</button>
+</div>
+
+<div id="preview">
+  <div id="preview-area">Live preview here...</div>
+</div>
+
+<script>
+function getData(){
+  return{
+    template:document.querySelector('.template-card.selected').dataset.t,
+    name:document.getElementById('name').value || 'Your Name',
+    title:document.getElementById('title').value || 'Your Title',
+    about:document.getElementById('about').value || 'About you...',
+    skills:(document.getElementById('skills').value||'HTML,CSS,JS').split(','),
+    projects:document.getElementById('projects').value.split('\n').map(x=>x.split(' - ')),
+    color:document.getElementById('color').value || '#4f46e5',
+    layout:[...document.querySelectorAll('#layout .drag')].map(x=>x.textContent.trim())
+  }
+}
+
+function render(){
+  let d=getData();
+  let html="";
+
+  d.layout.forEach(sec=>{
+    if(sec==='Hero') html+=`<h1 style="color:${d.color}">${d.name}</h1><h3>${d.title}</h3><p>${d.about}</p><hr/>`;
+    if(sec==='Skills') html+=`<h2>Skills</h2><ul>${d.skills.map(s=>`<li>${s}</li>`).join('')}</ul><hr/>`;
+    if(sec==='Projects') html+=`<h2>Projects</h2>${d.projects.map(p=>`<div><b>${p[0]}</b>: ${p[1]||''}</div>`).join('')}<hr/>`;
+    if(sec==='Contact') html+=`<h2>Contact</h2><p>Email: example@email.com</p>`;
+  });
+
+  document.getElementById('preview-area').innerHTML=html;
+}
+
+document.querySelectorAll('.template-card').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.template-card').forEach(a=>a.classList.remove('selected'));
+    t.classList.add('selected'); render();
+  }
+});
+
+
+['name','title','about','skills','projects','color'].forEach(id=>{
+  document.getElementById(id).oninput=()=>render();
+});
+
+document.getElementById('auto-color').onclick=()=>{
+  let r=()=>Math.floor(Math.random()*255);
+  let c=`rgb(${r()},${r()},${r()})`;
+  document.getElementById('color').value=c;
+  render();
+};
+
+
+let dragItem=null;
+document.querySelectorAll('.drag').forEach(el=>{
+  el.ondragstart=e=>dragItem=el;
+  el.ondragover=e=>e.preventDefault();
+  el.ondrop=e=>{
+    e.preventDefault();
+    if(dragItem!==el){ el.before(dragItem); render(); }
+  }
+});
+
+
+ document.getElementById('share').onclick=()=>{
+   let data=btoa(JSON.stringify(getData()));
+   let link=location.origin+location.pathname+'#'+data;
+   prompt('Copy shareable link:',link);
+ };
+
+
+if(location.hash.length>1){
+  let d=JSON.parse(atob(location.hash.slice(1)));
+  document.getElementById('name').value=d.name;
+  document.getElementById('title').value=d.title;
+  document.getElementById('about').value=d.about;
+  document.getElementById('skills').value=d.skills.join(',');
+  document.getElementById('projects').value=d.projects.map(p=>p.join(' - ')).join('\n');
+  document.getElementById('color').value=d.color;
+  render();
+}
+
+
+ document.getElementById('download').onclick=()=>{
+   let code=document.getElementById('preview-area').innerHTML;
+   let blob=new Blob([`<html><body>${code}</body></html>`],{type:'text/html'});
+   let url=URL.createObjectURL(blob);
+   let a=document.createElement('a');
+   a.href=url; a.download='portfolio.html'; a.click(); URL.revokeObjectURL(url);
+ };
+
+render();
+</script>
+</body>
+</html>
